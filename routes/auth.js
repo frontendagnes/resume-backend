@@ -9,9 +9,10 @@ import {
   resetEmail,
   refreshToken,
   changePassword,
-  deleteAccount
+  deleteAccount,
+  logout,
 } from "../controllers/authController.js";
-import { authLimiter } from "../middleware/rateLimit,js";
+import { authLimiter } from "../middleware/rateLimit.js";
 import dotenv from "dotenv";
 // middleware
 import { protect, verifyToken } from "../middleware/auth.js";
@@ -49,7 +50,11 @@ router.post("/reset-email", authLimiter, resetEmail);
 router.post("/change-password", authLimiter, verifyToken, changePassword);
 
 // 9. ODŚWIEŻENIE TOKENA
-router.post("/refresh-token", verifyToken, refreshToken);
+// Odświeżanie i wylogowanie
+// Te endpointy korzystają z refresh tokena w ciasteczku HttpOnly.
+// Nie mogą wymagać access JWT.
+router.post("/refresh-token", refreshToken);
+router.post("/logout", logout);
 
 // 10. USÓWANIE KONTA
 router.delete("/delete-account", verifyToken, deleteAccount);
@@ -59,5 +64,7 @@ router.patch("/avatar", verifyToken, updateUsersAvatar);
 
 // 12 USTAWIANIE AVATARA NA DOMYŚLNY
 router.post("/set-avatar", verifyToken, setAvatarFromGallery)
+
+
 
 export default router;

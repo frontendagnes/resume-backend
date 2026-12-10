@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 // 2. Import nazwanego eksportu JWT_SECRET z dodatkiem rozszerzenia .js
 import { JWT_SECRET } from "../utils/auth.js";
 
-const TOKEN_EXPIRATION = "2h";
+const TOKEN_EXPIRATION = "15m";
 const RESET_TOKEN_EXPIRATION = "15m";
 
 export const generateResetToken = (userId) => {

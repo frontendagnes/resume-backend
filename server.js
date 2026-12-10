@@ -1,16 +1,15 @@
-// server.js
-// 1. Zmiana składni importu
 import express from "express";
 import cors from "cors";
 
-// Pamiętaj o dodaniu rozszerzenia .js do importów lokalnych
 import db from "./db.js";
 import authRoutes from "./routes/auth.js";
 import cvRoutes from "./routes/cvRoutes.js";
 import imageRoutes from "./routes/imageRoutes.js";
 import personalRoutes from "./routes/personalRoutes.js";
 import preferencesRoute from "./routes/preferencesRoute.js";
-// Moduł 'fs/promises' wymaga jawnego importu, nawet jeśli jest używany w CommonJS
+import cronRoutes from "./routes/cron.js";
+
+import cookieParser from "cookie-parser";
 import fs from "fs/promises";
 import * as dotenv from "dotenv";
 
@@ -34,6 +33,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
+
       return callback(new Error("Niedozwolone źródło CORS"));
     },
     methods: "GET,HEAD,PUT,PATCH,POST,DELETE",
@@ -41,30 +41,36 @@ app.use(
   }),
 );
 
+app.use(cookieParser());
 app.use("/uploads", express.static("uploads"));
 app.use(express.json());
 
 // ====================================================================
-// ROUTY KONFIGURACJI (Dostępne tylko, gdy brak config.json)
+// ROUTY KONFIGURACJI
 // ====================================================================
 
 app.get("/api/status", async (req, res) => {
   try {
     const configured = await db.isConfigured();
+
     res.json({
       status: configured ? "READY" : "SETUP_REQUIRED",
       message: configured
         ? "Serwer jest połączony z bazą danych."
-        : `Wymagana konfiguracja bazy danych. Proszę użyć endpointu /api/setup.`,
+        : "Wymagana konfiguracja bazy danych. Proszę użyć endpointu /api/setup.",
     });
   } catch (error) {
     console.error("Błąd odczytu konfiguracji:", error);
-    res.status(500).json({ status: "ERROR", message: "Błąd serwera." });
+
+    res.status(500).json({
+      status: "ERROR",
+      message: "Błąd serwera.",
+    });
   }
 });
 
 app.post("/api/setup", async (req, res) => {
-  const configData = req.body; // Prosta walidacja
+  const configData = req.body;
 
   if (
     !configData.host ||
@@ -75,17 +81,16 @@ app.post("/api/setup", async (req, res) => {
     String(configData.database).trim() === ""
   ) {
     return res.status(400).json({
-      message:
-        "Wymagane pola: host (adres serwera np. localhost), user (nazwa użytkownika), database(nazwa bazy danych).",
+      message: "Wymagane pola: host, user, database.",
     });
   }
 
   try {
-    // 1. Zapisz konfigurację do pliku
     await db.saveConfig(configData);
-    console.log(`✅ Otrzymano konfigurację. Zapisano do ${db.CONFIG_FILE}.`); // 2. NATYCHMIAST zainicjuj połączenie z bazą
 
-    await db.initializeDbConnection(configData); // 3. Po pomyślnym połączeniu utwórz domyślnego administratora (pozostawiam zakomentowane)
+    console.log(`✅ Otrzymano konfigurację. Zapisano do ${db.CONFIG_FILE}.`);
+
+    await db.initializeDbConnection(configData);
 
     res.status(200).json({
       status: "SUCCESS",
@@ -93,9 +98,10 @@ app.post("/api/setup", async (req, res) => {
         "Konfiguracja zakończona pomyślnie. Serwer połączony z bazą danych.",
     });
   } catch (error) {
-    // Zmiana: Używamy zaimportowanego 'fs' zamiast inline 'require("fs/promises")'
     await fs.unlink(db.CONFIG_FILE).catch(() => {});
+
     console.error("❌ Błąd konfiguracji/połączenia:", error.message);
+
     res.status(500).json({
       status: "ERROR",
       message: `Błąd podczas łączenia z bazą: ${error.message}`,
@@ -108,23 +114,34 @@ app.post("/api/setup", async (req, res) => {
 // ====================================================================
 
 async function startServer() {
-  // Spróbuj połączyć się z bazą przy starcie, jeśli config istnieje
   await db.initializeDbConnection().catch(() => {
     console.log(
       "Serwer uruchomiony w trybie oczekiwania na konfigurację bazy danych.",
     );
-  }); // Użycie routów
+  });
 
-  app.use("/api/auth", authRoutes); // Logowanie/Rejestracja
+  // Logowanie i rejestracja
+  app.use("/api/auth", authRoutes);
+
+  // CV
   app.use("/api", cvRoutes);
-  app.use("/api/images", imageRoutes); // Wszystkie ruty obrazów będą pod /api/images/...
+
+  // Zdjęcia
+  app.use("/api/images", imageRoutes);
+
+  // Preferencje
   app.use("/api/preferences", preferencesRoute);
+
+  // Dane personalne
   app.use("/api/personal", personalRoutes);
+
+  // Zadania CRON
+  app.use("/api/cron", cronRoutes);
 
   app.listen(PORT, () => {
     console.log(`🌐 Serwer Express.js działa na porcie ${PORT}`);
   });
 }
 
-// Uruchomienie głównej funkcji
+// Uruchomienie serwera
 startServer();

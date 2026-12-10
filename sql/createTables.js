@@ -192,3 +192,27 @@ export const createTableLanguageSQL = `CREATE TABLE IF NOT EXISTS cv_languages (
   level VARCHAR(20),
   FOREIGN KEY (cv_id) REFERENCES cvs(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`;
+
+// ============================================================
+// REFRESH SESSIONS
+// ============================================================
+
+export const createRefreshSessionsTableSQL = `
+CREATE TABLE IF NOT EXISTS refresh_sessions (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    family_id CHAR(36) NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    revoked_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_token_hash (token_hash),
+    INDEX idx_refresh_user_id (user_id),
+    INDEX idx_refresh_family_id (family_id),
+    INDEX idx_refresh_expires_at (expires_at),
+    FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+`;
